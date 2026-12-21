@@ -59,7 +59,7 @@ The data used in this project originates from the Statistics Bureau of the Minis
 
 First, the Population Census is Japan's most fundamental statistical survey, conducted every five years since 1920. It provides a complete enumeration (universal coverage) of all persons residing in Japan at the time of the survey, regardless of nationality. Because participation is mandatory by law, the census has exceptionally high response rates and virtually eliminates sampling bias, making it the benchmark for all demographic research in Japan.
 
-For our study, we retrieve municipality-level data from the 2020 Population Census (and baseline comparisons from the 2025 census cycle): Table 2-7 (Age Composition): Disaggregates local populations by sex, 5-year age cohorts, broad functional age groups (0–14, 15–64, and 65+), and provides calculated average and median ages for each municipality. This allows us to quantify the degree of population aging (ratio_65plus).
+For our study, we retrieve municipality-level data from the 2020 Population Census: Table 2-7 (Age Composition): Disaggregates local populations by sex, 5-year age cohorts, broad functional age groups (0–14, 15–64, and 65+), and provides calculated average and median ages for each municipality. This allows us to quantify the degree of population aging (ratio_65plus).
 
 Table 2-8 (Densely Inhabited Districts or DIDs): Measures the population living in designated urban clusters (areas with a population density of 4,000+ inhabitants per square kilometer within a municipality of at least 5,000 inhabitants). Comparing DID population to total municipal population provides the official Japanese measure of local urbanization.
 
@@ -180,15 +180,40 @@ econ_manuf <- econ_area |>
 ```
 
 ```{r}
+#| label: join-check
+tables <- list(pop_2020 = pop_2020, did_2020 = did_2020,
+               econ_total = econ_total, econ_health = econ_health,
+               econ_manuf = econ_manuf)
+
+uniq_check <- tibble(
+    table = names(tables),
+    rows = sapply(tables, nrow),
+    distinct_codes = sapply(tables, function(x) n_distinct(x$area_code))
+) |> mutate(duplicated_codes = rows - distinct_codes)
+
+join_check <- tibble(
+    joined_table = c("did_2020", "econ_total", "econ_health", "econ_manuf"),
+    units_in_pop = nrow(pop_2020),
+    units_in_other = sapply(tables[-1], nrow),
+    matched = sapply(tables[-1], function(x) sum(pop_2020$area_code %in% x$area_code))
+) |> mutate(
+    na_after_join = units_in_pop - matched,
+    other_lost = units_in_other - matched
+)
+
+knitr::kable(uniq_check)
+knitr::kable(join_check)
+```
+
+```{r}
 area_data <- pop_2020 |>
     left_join(did_2020, by = "area_code") |>
     left_join(econ_total, by = "area_code") |>
     left_join(econ_health, by = "area_code") |>
     left_join(econ_manuf, by = "area_code") |>
     mutate(
-        pop_did = if_else(is.na(pop_did), 0, pop_did),
-        emp_health = if_else(is.na(emp_health), 0, emp_health),
-        emp_manuf = if_else(is.na(emp_manuf), 0, emp_manuf),
+        across(c(pop_did, estab_health, emp_health, estab_manuf, emp_manuf),
+               ~ if_else(is.na(.x), 0, .x)),
         did_share = 100 * pop_did / pop_total
     )
 head(area_data, 5)
