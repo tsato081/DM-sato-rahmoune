@@ -180,7 +180,7 @@ econ_manuf <- econ_area |>
 ```
 
 ```{r}
-#| label: join-check
+#join-check
 tables <- list(pop_2020 = pop_2020, did_2020 = did_2020,
                econ_total = econ_total, econ_health = econ_health,
                econ_manuf = econ_manuf)
@@ -218,14 +218,36 @@ area_data <- pop_2020 |>
     )
 head(area_data, 5)
 ```
+```{r}
+#Outcomes
+area_data <- area_data |>
+    mutate(
+        estab_density = 1000 * estab_total / pop_total,
+        health_share = 100 * estab_health / estab_total
+    )
+
+summary(area_data$estab_density)
+summary(area_data$health_share)
+```
+```{r}
+#Business density against the share of residents aged 65+, by municipality.
+ggplot(area_data, aes(x = ratio_65plus, y = estab_density)) +
+    geom_point(alpha = 0.3, na.rm = TRUE) +
+    geom_smooth(method = "loess", formula = y ~ x, na.rm = TRUE) +
+    scale_y_log10() +
+    labs(x = "Population aged 65+ (% of total, 2020)",
+         y = "Establishments per 1,000 inhabitants\n(2021, log scale)") +
+    theme_minimal(base_size = 14) +
+    theme(axis.title = element_text(size = 11))
+```
 
 ```{r}
-#graphical representation, one area had population of 0 at the census because of evacuation.
-ggplot(area_data, aes(x = ratio_65plus)) +
-    geom_histogram(binwidth = 2, color = "white", na.rm=TRUE) + labs(
-        title = "Dist. of the 65+ population shares across areas",
-        x = "population aged 65+ (in %)",
-        y = "Number of areas"
-    ) +
-    theme_minimal()
+#Share of healthcare and welfare establishments against the share of residents aged 65+.
+ggplot(area_data, aes(x = ratio_65plus, y = health_share)) +
+    geom_point(alpha = 0.3, na.rm = TRUE) +
+    geom_smooth(method = "loess", formula = y ~ x, na.rm = TRUE) +
+    labs(x = "Population aged 65+ (% of total, 2020)",
+     y = "Healthcare and welfare establishments\n(% of all establishments, 2021)") +
+    theme_minimal(base_size = 14) +
+    theme(axis.title = element_text(size = 11))
 ```
